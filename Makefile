@@ -20,6 +20,10 @@ CFLAGS += -ffreestanding -nostdlib -fno-stack-protector
 # github:mpaland/printf -- implementation of printf for embedded environments (see flake.nix)
 CFLAGS += -I$(MPALAND_PRINTF_DIR)
 
+# github:dgibson/dtc -- libfdt (flattened device tree).
+# kernel/include holds our freestanding libfdt_env.h/string.h (see flake.nix).
+CFLAGS += -Ikernel/include -I$(LIBFDT_DIR)
+
 
 # We don't need float support for printf in the kernel
 PRINTF_CFLAGS = -DPRINTF_DISABLE_SUPPORT_FLOAT -DPRINTF_DISABLE_SUPPORT_EXPONENTIAL
@@ -33,6 +37,10 @@ KERNEL_DIR=kernel
 KERNEL_SRCS = $(wildcard $(KERNEL_DIR)/*.c) $(wildcard $(KERNEL_DIR)/*.S)
 KERNEL_OBJS = $(addprefix $(BUILD_DIR)/,$(addsuffix .o,$(notdir $(KERNEL_SRCS))))
 KERNEL_OBJS += $(BUILD_DIR)/printf.o
+
+# Pull in the whole vendored libfdt (see CFLAGS above).
+LIBFDT_SRCS = $(notdir $(wildcard $(LIBFDT_DIR)/*.c))
+KERNEL_OBJS += $(addprefix $(BUILD_DIR)/libfdt-,$(addsuffix .o,$(basename $(LIBFDT_SRCS))))
 
 $(info Kernel sources: $(KERNEL_SRCS))
 $(info Building kernel objects: $(KERNEL_OBJS))
@@ -48,6 +56,9 @@ $(BUILD_DIR)/%.S.o: $(KERNEL_DIR)/%.S Makefile | $(BUILD_DIR)
 
 $(BUILD_DIR)/printf.o: $(MPALAND_PRINTF_DIR)/printf.c Makefile | $(BUILD_DIR)
 	$(CC) $(CFLAGS) $(PRINTF_CFLAGS) -c $< -o $@
+
+$(BUILD_DIR)/libfdt-%.o: $(LIBFDT_DIR)/%.c Makefile | $(BUILD_DIR)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 # Pull in compiler-generated header dependencies
 -include $(KERNEL_OBJS:.o=.d)

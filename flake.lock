@@ -1,5 +1,21 @@
 {
   "nodes": {
+    "dtc": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797314845,
+        "narHash": "sha256-AEKB/emOyHq+QCPKPR1fBPOKXHef39wiMhJcRP++rbU=",
+        "owner": "dgibson",
+        "repo": "dtc",
+        "rev": "81891f1efd3abd9b2eeba0d3ad6afc4424767351",
+        "type": "github"
+      },
+      "original": {
+        "owner": "dgibson",
+        "repo": "dtc",
+        "type": "github"
+      }
+    },
     "flake-utils": {
       "inputs": {
         "systems": "systems"
@@ -52,6 +68,7 @@
     },
     "root": {
       "inputs": {
+        "dtc": "dtc",
         "flake-utils": "flake-utils",
         "mpaland-printf": "mpaland-printf",
         "nixpkgs": "nixpkgs"
