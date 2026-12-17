@@ -10,7 +10,7 @@ MCMODEL = medany
 TARGET_TRIPLE = $(ARCH)-unknown-elf
 
 # Base configuration
-CFLAGS = -Wall -Wextra -Og -g -Werror
+CFLAGS = -std=c23 -Wall -Wextra -Og -g -Werror
 # Emit per-object header dependency files (build/*.d), included below.
 CFLAGS += -MMD -MP
 # Target architecture

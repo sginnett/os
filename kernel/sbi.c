@@ -10,5 +10,17 @@ static long sbi_console_putchar(int ch) {
   return a0;
 }
 
+static void sbi_shutdown() {
+  register long a7 __asm__("a7") = 0x08; // SBI_EXT_SHUTDOWN
+  __asm__ volatile("ecall" : : "r"(a7) : "memory");
+}
+
 // Output hook required by mpaland/printf.
 void _putchar(char c) { sbi_console_putchar((unsigned char)c); }
+
+[[noreturn]] void panic_exit() {
+  sbi_shutdown();
+  while (true) {
+    __asm__ volatile("wfi");
+  }
+}

@@ -10,7 +10,8 @@
   if (fdt_ok != 0) {
     printf("invalid FDT: %s\n", fdt_strerror(fdt_ok));
   } else {
-    dump_memory_info(fdt);
+    discover_memory(fdt);
+    dump_memory_info();
   }
 
   // Initialize the kernel and enter the main loop
