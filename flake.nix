@@ -55,6 +55,7 @@
             llvmPackages_latest.clang-unwrapped
             llvmPackages_latest.clang-tools
             llvmPackages_latest.lld
+            lldb
 
             # Build Systems
             gnumake

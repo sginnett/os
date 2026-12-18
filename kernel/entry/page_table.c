@@ -1,12 +1,14 @@
 #include <memory.h>
 #include <panic.h>
+// Early page table used to switch to virtual memory after kernel is loaded
+// into physical memory.
 
 static struct page_table EARLY_PAGE_TABLE;
 
 static struct page_table KERNEL_SRC_EARLY_PAGE_TABLE;
 
-extern char __kernel_start[];
-extern char __kernel_end[];
+extern char __kernel_start[] __attribute__((visibility("hidden")));
+extern char __kernel_end[] __attribute__((visibility("hidden")));
 
 void init_early_page_table() {
   // Identity map the first half of the address space
