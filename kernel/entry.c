@@ -7,6 +7,9 @@
 [[noreturn]] void kernel_entry(unsigned long hartid, void *fdt) {
   printf("Starting kernel on hart %lu with fdt at %p\n", hartid, fdt);
 
+  init_early_page_table();
+  apply_early_page_table();
+
   int fdt_ok = fdt_check_header(fdt);
   if (fdt_ok != 0) {
     PANIC("invalid FDT: %s\n", fdt_strerror(fdt_ok));
