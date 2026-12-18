@@ -74,6 +74,9 @@ clean:
 	rm -rf $(BUILD_DIR)
 
 run: $(BUILD_DIR)/kernel.elf
+	qemu-system-riscv64 -machine virt -nographic -bios default -kernel $<
+
+run_monitor: $(BUILD_DIR)/kernel.elf
 	qemu-system-riscv64 -machine virt -monitor stdio -bios default -kernel $<
 
 .PHONY: clean run

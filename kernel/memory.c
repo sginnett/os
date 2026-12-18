@@ -24,6 +24,91 @@ size_t memory_device_count = 0;
 size_t memory_reservation_count = 0;
 size_t free_memory_region_count = 0;
 
+struct free_page {
+  size_t count;
+  struct free_page *next;
+};
+
+struct free_page *free_pages_head = nullptr;
+size_t free_page_count = 0;
+
+void insert_into_free_page_list(struct free_page *pages, struct free_page **list) {
+  uintptr_t pages_start = (uintptr_t)pages;
+  uintptr_t pages_end = pages_start + pages->count * PAGE_SIZE;
+  if (*list == nullptr || pages_end < (uintptr_t)*list) {
+    // new entry goes at start of list
+    pages->next = *list;
+    *list = pages;
+    return;
+  }
+
+  uintptr_t list_start = (uintptr_t)*list;
+  uintptr_t list_end = list_start + (*list)->count * PAGE_SIZE;
+
+  if (pages_start > list_end) {
+    // new entry goes after current list entry, recurse to next
+    [[clang::musttail]] return insert_into_free_page_list(pages, &(*list)->next);
+  } else if (pages_end == list_start) {
+    // new entry ends exactly where current list entry starts, merge them
+    pages->count += (*list)->count;
+    pages->next = (*list)->next;
+    *list = pages;
+  } else if (pages_start == list_end) {
+    // new entry starts exactly where current list entry ends, merge them,
+    // and possibly also merge with the next entry in the current list if
+    // the new entry perfectly fills the gap
+    (*list)->count += pages->count;
+    if ((*list)->next && list_start + (*list)->count * PAGE_SIZE == (uintptr_t)(*list)->next) {
+      (*list)->count += (*list)->next->count;
+      (*list)->next = (*list)->next->next;
+    }
+  } else {
+    printf("ERROR: free page list is corrupted, cannot insert new free pages\n");
+    printf("  pages: 0x%lx-0x%lx\n", (uintptr_t)pages, (uintptr_t)pages + pages->count * PAGE_SIZE);
+    printf("  list: 0x%lx-0x%lx\n", (uintptr_t)(*list), (uintptr_t)(*list) + (*list)->count * PAGE_SIZE);
+    PANIC("cannot insert new free pages\n");
+  }
+}
+
+void free_pages(struct free_page *pages) {
+  if (pages) {
+    free_page_count += pages->count;
+    insert_into_free_page_list(pages, &free_pages_head);
+  }
+}
+
+struct page *alloc_page() {
+  struct page *result = nullptr;
+  if (free_pages_head) {
+    if (free_pages_head->count) {
+      size_t offset = --(free_pages_head->count);
+      if (offset) {
+        result = (struct page *)((uintptr_t)free_pages_head + offset * PAGE_SIZE);
+      } else {
+        result = (struct page *)free_pages_head;
+        free_pages_head = free_pages_head->next;
+      }
+    } else {
+      PANIC("free page list is corrupted, free_pages_head has zero count\n");
+    }
+  } else {
+    PANIC("out of physical memory, cannot allocate page\n");
+  }
+
+  memset(result, 0, PAGE_SIZE);
+  free_page_count--;
+  return result;
+}
+
+void free_page(struct page *page) {
+  if (page) {
+    struct free_page *free_page = (struct free_page *)page;
+    free_page->count = 1;
+    free_page->next = nullptr;
+    free_pages(free_page);
+  }
+}
+
 // Decodes a big-endian multi-cell value (e.g. a reg entry's address or size).
 static uint64_t read_cells_value(const fdt32_t *cells, int ncells) {
   uint64_t value = 0;
@@ -44,10 +129,16 @@ void dump_memory_info() {
     struct phy_memory_region *region = &memory_reservations[i];
     printf("  [%zu] 0x%lx - 0x%lx (size: %zu)\n", i, region->start_phys_addr, region->start_phys_addr + region->size, region->size);
   }
-  printf("Free Physical Memory regions:\n");
+  printf("Initial Free Physical Memory regions:\n");
   for (size_t i = 0; i < free_memory_region_count; i++) {
     struct phy_memory_region *region = &free_memory_regions[i];
     printf("  [%zu] 0x%lx - 0x%lx (size: %zu)\n", i, region->start_phys_addr, region->start_phys_addr + region->size, region->size);
+  }
+  printf("Current free pages %zu\n", free_page_count);
+  struct free_page *pages = free_pages_head;
+  while (pages) {
+    printf("  Free page block 0x%lx-0x%lx with %zu pages\n", (uintptr_t)pages, (uintptr_t)pages + pages->count * PAGE_SIZE, pages->count);
+    pages = pages->next;
   }
 }
 
@@ -220,4 +311,30 @@ void discover_memory(const void *fdt) {
   validate_memory_regions(memory_devices, memory_device_count);
   validate_memory_regions(memory_devices, memory_device_count);
   compute_free_memory_regions();
+
+  if (free_memory_region_count == 0) {
+    PANIC("No free memory regions discovered, cannot continue\n");
+  }
+
+  for (size_t i = 0; i < free_memory_region_count; i++) {
+    struct phy_memory_region *region = &free_memory_regions[i];
+
+    uintptr_t region_start = region->start_phys_addr;
+    uintptr_t region_end = region->start_phys_addr + region->size;
+
+    // Shrink the free memory region to be page-aligned, since we can only allocate whole pages.
+    region_start = align_up(region_start, PAGE_SIZE);
+    region_end = align_down(region_end, PAGE_SIZE);
+
+    if (region_start >= region_end) {
+      printf("Free memory region %zu is too small after page alignment, skipping\n", i);
+      continue;
+    }
+
+    size_t page_count = (region_end - region_start) / PAGE_SIZE;
+    struct free_page *pages = (struct free_page *)region_start;
+    pages->next = nullptr;
+    pages->count = page_count;
+    free_pages(pages);
+  }
 }
