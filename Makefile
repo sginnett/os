@@ -21,12 +21,17 @@ CFLAGS += -ffreestanding -nostdlib -fno-stack-protector
 CFLAGS += -I$(MPALAND_PRINTF_DIR)
 
 # github:dgibson/dtc -- libfdt (flattened device tree).
-# kernel/include holds our freestanding libfdt_env.h/string.h (see flake.nix).
+# kernel/include holds our freestanding string.h (see flake.nix).
 CFLAGS += -Ikernel/include -I$(LIBFDT_DIR)
 
 
 # We don't need float support for printf in the kernel
 PRINTF_CFLAGS = -DPRINTF_DISABLE_SUPPORT_FLOAT -DPRINTF_DISABLE_SUPPORT_EXPONENTIAL
+# This flag allows printf to be used before installing the initial jump table, e.g.
+# if the kernel panics early or for debugging purposes. Otherwise the compiler tends
+# to use jump tables with absolute addresses in the virtual address space, which
+# aren't yet available.
+PRINTF_CFLAGS += -fno-jump-tables
 
 LDFLAGS = -fuse-ld=lld
 

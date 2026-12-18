@@ -1,11 +1,13 @@
 ENTRY(_start)
 
+KERNEL_LOAD_ADDR = 0x80200000;
+KERNEL_LINK_ADDR = 0xffffffff80000000;
 SECTIONS {
   /* QEMU -machine virt OpenSBI entrypoint */
-  . = 0x80200000;
+  . = KERNEL_LINK_ADDR;
   __kernel_start = .;
 
-  .text : {
+  .text : AT(KERNEL_LOAD_ADDR) {
     KEEP(*(.text.start))
     *(.text .text.*)
   }

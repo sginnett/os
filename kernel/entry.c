@@ -73,7 +73,7 @@ char *test[] = {"some", "strings", "are", "here"};
   pc = read_pc();
   printf("Current PC: %p\n", (void *)pc);
 
-  // Oh no!
+  // Yay!!
   printf("addr of strings[1]: %p\n", (void *)test[1]);
 
   // Initialize the kernel and enter the main loop
