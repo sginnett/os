@@ -3,8 +3,9 @@
 // we must preserve them here.
 .section .text.start
 .globl _start
+.global _restart
+.global _high_addr_start
 _start:
-  la sp, __stack_top
 // Clear the .bss section
   la t0, __bss_start
   la t1, __bss_end
@@ -14,4 +15,12 @@ bss_clear_loop:
   addi t0, t0, 8
   j bss_clear_loop
 bss_clear_done:
+_high_addr_start:
+  la sp, __stack_top
   call kernel_entry
+loop:
+  wfi
+  j loop
+
+_restart:
+  jr a2

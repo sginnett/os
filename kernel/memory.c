@@ -20,6 +20,9 @@ struct phy_memory_region free_memory_regions[MAX_FREE_MEMORY_REGIONS];
 extern char __kernel_start[];
 extern char __kernel_end[];
 
+extern phys_addr_t kernel_phys_addr_start;
+extern phys_addr_t kernel_phys_addr_end;
+
 size_t memory_device_count = 0;
 size_t memory_reservation_count = 0;
 size_t free_memory_region_count = 0;
@@ -294,13 +297,13 @@ void discover_memory(const void *fdt) {
   printf("Discovered %zu memory devices and %zu memory reservations\n",
       memory_device_count, memory_reservation_count);
 
-  uintptr_t kernel_start = (uintptr_t)__kernel_start;
-  uintptr_t kernel_end = (uintptr_t)__kernel_end;
+  uintptr_t kernel_start = kernel_phys_addr_start;
+  uintptr_t kernel_end = kernel_phys_addr_end;
   size_t kernel_size = kernel_end - kernel_start;
   printf("Kernel occupies physical memory range 0x%lx - 0x%lx size: %zu \n", kernel_start, kernel_end, kernel_size);
   add_memory_reservation(kernel_start, kernel_size);
 
-  uintptr_t device_tree_start = (uintptr_t)fdt;
+  uintptr_t device_tree_start = virt_addr_to_phys_addr((virt_addr_t)fdt);
   size_t device_tree_size = fdt_totalsize(fdt);
   printf("Device tree occupies physical memory range 0x%lx - 0x%lx size: %zu \n", device_tree_start, device_tree_start + device_tree_size, device_tree_size);
 
@@ -319,8 +322,8 @@ void discover_memory(const void *fdt) {
   for (size_t i = 0; i < free_memory_region_count; i++) {
     struct phy_memory_region *region = &free_memory_regions[i];
 
-    uintptr_t region_start = region->start_phys_addr;
-    uintptr_t region_end = region->start_phys_addr + region->size;
+    phys_addr_t region_start = region->start_phys_addr;
+    phys_addr_t region_end = region->start_phys_addr + region->size;
 
     // Shrink the free memory region to be page-aligned, since we can only allocate whole pages.
     region_start = align_up(region_start, PAGE_SIZE);
@@ -332,7 +335,7 @@ void discover_memory(const void *fdt) {
     }
 
     size_t page_count = (region_end - region_start) / PAGE_SIZE;
-    struct free_page *pages = (struct free_page *)region_start;
+    struct free_page *pages = (struct free_page *)phys_addr_to_virt_addr(region_start);
     pages->next = nullptr;
     pages->count = page_count;
     free_pages(pages);
