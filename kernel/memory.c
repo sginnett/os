@@ -80,28 +80,45 @@ void free_pages(struct free_page *pages) {
   }
 }
 
-struct page *alloc_page() {
-  struct page *result = nullptr;
-  if (free_pages_head) {
-    if (free_pages_head->count) {
-      size_t offset = --(free_pages_head->count);
-      if (offset) {
-        result = (struct page *)((uintptr_t)free_pages_head + offset * PAGE_SIZE);
-      } else {
-        result = (struct page *)free_pages_head;
-        free_pages_head = free_pages_head->next;
-      }
-    } else {
-      PANIC("free page list is corrupted, free_pages_head has zero count\n");
-    }
-  } else {
-    PANIC("out of physical memory, cannot allocate page\n");
+struct page *alloc_pages(size_t count) {
+  if (count == 0) {
+    return nullptr;
   }
 
-  memset(result, 0, PAGE_SIZE);
-  free_page_count--;
-  return result;
+  struct free_page *prev = nullptr;
+  struct free_page *current = free_pages_head;
+
+  while (current) {
+    if (current->count >= count) {
+      struct page *result = (struct page *)current;
+      current->count -= count;
+
+      if (current->count == 0) {
+        if (prev) {
+          prev->next = current->next;
+        } else {
+          free_pages_head = current->next;
+        }
+      } else {
+        result = (struct page *)((uintptr_t)current + current->count * PAGE_SIZE);
+      }
+
+      memset(result, 0, count * PAGE_SIZE);
+      free_page_count -= count;
+      return result;
+    }
+
+    prev = current;
+    current = current->next;
+  }
+
+  PANIC("out of physical memory, cannot allocate %zu pages\n", count);
 }
+
+struct page *alloc_page() {
+  return alloc_pages(1);
+}
+
 
 void free_page(struct page *page) {
   if (page) {

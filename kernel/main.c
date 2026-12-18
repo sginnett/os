@@ -2,6 +2,7 @@
 #include <libfdt.h>
 #include <panic.h>
 #include <stdint.h>
+#include <proc.h>
 
 #include "memory.h"
 
@@ -20,10 +21,10 @@ extern phys_addr_t kernel_phys_addr_end;
 extern phys_addr_t fdt_phys_addr;
 extern size_t boot_hartid;
 
-// demonstrate that code isn't fully position independent by using a global
-// variable holding pointers
-char *test[] = {"some", "strings", "are", "here"};
+void startup_task(void);
 
+// Entry point for the kernel on the initial hart. Called after
+// setting up the initial page table.
 [[noreturn]] void kernel_main() {
   size_t hartid = boot_hartid;
   void *fdt = (void *)phys_addr_to_virt_addr(fdt_phys_addr);
@@ -31,35 +32,28 @@ char *test[] = {"some", "strings", "are", "here"};
   virt_addr_t pc = read_pc();
   printf("Current PC: %p\n", (void *)pc);
 
+  // Validate the FDT and discover device memory.
+  // Setup the page allocator
   int fdt_ok = fdt_check_header(fdt);
   if (fdt_ok != 0) {
     PANIC("invalid FDT: %s\n", fdt_strerror(fdt_ok));
   }
   discover_memory(fdt);
   dump_memory_info();
-  struct page *page1 = alloc_page();
-  struct page *page2 = alloc_page();
-  struct page *page3 = alloc_page();
-  printf("Allocated page1 at %p, page2 at %p page 3 at %p\n", page1, page2, page3);
 
-  free_page(page1);
-  printf("Freed page1 at %p\n", page1);
+  // Create the initial process and switch to it.
+  struct proc *proc = create_process((virt_addr_t)startup_task);
 
-  free_page(page2);
-  printf("Freed page2 at %p\n", page2);
+  printf("Switching to process %zu at pc 0x%lx\n", proc->pid, (uintptr_t)startup_task);
 
-  free_page(page3);
-  printf("Freed page2 at %p\n", page2);
-  dump_memory_info();
+  become_process(proc);
+}
 
-  pc = read_pc();
-  printf("Current PC: %p\n", (void *)pc);
+void startup_task(void) {
+  printf("Startup task running on hart %zu\n", boot_hartid);
 
-  // Yay!!
-  printf("addr of strings[1]: %p\n", (void *)test[1]);
-
-  // Initialize the kernel and enter the main loop
   while (1) {
     __asm__ volatile("wfi");
   }
 }
+

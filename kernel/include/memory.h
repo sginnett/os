@@ -49,6 +49,9 @@ struct __attribute__((aligned(PAGE_SIZE))) page {
 // Allocates a single page of physical memory and returns a pointer to it.
 struct page *alloc_page();
 
+// Allocates a range of pages of physical memory and returns a pointer to it.
+struct page *alloc_pages(size_t count);
+
 // frees a single page of physical memory,
 // returning it to the free page pool.
 void free_page(struct page *page);
