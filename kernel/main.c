@@ -23,6 +23,10 @@ extern size_t boot_hartid;
 
 void startup_task(void);
 
+// demo tasks
+void print_a_task(void);
+void print_b_task(void);
+
 // Entry point for the kernel on the initial hart. Called after
 // setting up the initial page table.
 [[noreturn]] void kernel_main() {
@@ -51,9 +55,46 @@ void startup_task(void);
 
 void startup_task(void) {
   printf("Startup task running on hart %zu\n", boot_hartid);
+  struct proc *current = current_proc();
+  if (!current) {
+    PANIC("No current process");
+  }
+  printf("Current process: %zu\n", current->pid);
+  printf("Current process sp: 0x%lx\n", (uintptr_t)current->sp);
+
+  create_process((uintptr_t)print_a_task);
+  create_process((uintptr_t)print_b_task);
+
+  for (size_t i = 0; i < 10; i++) {
+    printf("Startup task: %zu\n", i);
+    yield();
+  }
 
   while (1) {
     __asm__ volatile("wfi");
   }
 }
 
+void print_a_task(void) {
+  printf("Task A running on hart %zu\n", boot_hartid);
+  for (size_t i = 0; i < 10; i++) {
+    printf("Task A: %zu\n", i);
+    yield();
+  }
+
+  while (1) {
+    __asm__ volatile("wfi");
+  }
+}
+
+void print_b_task(void) {
+  printf("Task B running on hart %zu\n", boot_hartid);
+  for (size_t i = 0; i < 10; i++) {
+    printf("Task B: %zu\n", i);
+    yield();
+  }
+
+  while (1) {
+    __asm__ volatile("wfi");
+  }
+}

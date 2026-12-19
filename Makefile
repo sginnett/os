@@ -98,7 +98,7 @@ run_monitor: $(BUILD_DIR)/kernel.elf
 	qemu-system-riscv64 -machine virt -monitor stdio -bios default -kernel $<
 
 run_debugger: $(BUILD_DIR)/kernel.elf
-	qemu-system-riscv64 -machine virt -nographic -bios default -kernel $< -S -s
+	qemu-system-riscv64 -machine virt -monitor stdio -bios default -kernel $< -S -s
 
 .PHONY: clean run run_monitor run_debugger
 

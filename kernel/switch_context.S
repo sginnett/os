@@ -26,6 +26,7 @@ switch_context:
 
   // Switch the stack pointer
   sd sp, 0(a0) // Save the current stack pointer to the old context
+  mv tp, a1    // Move the new context pointer to fp (frame pointer)
   ld sp, 0(a1) // Load the new stack pointer from the new context
 
   // Load all callee-saved registers from the new stack
